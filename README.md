@@ -28,6 +28,7 @@ flowchart LR
 | Test / QA data | Often included | Global filters enforced (`is_test_account = FALSE`) |
 | Unknown concepts | Hallucinates tables/columns | Structured `RefusalResponse` + certified suggestions |
 | Joins & grain | Inconsistent | YAML join paths and grain rules |
+| Breakdowns | Invents dimensions | Refuses uncertified `by` / `per` dimensions |
 | Auditability | Opaque prompt output | Full `MetricLineage` (SQL, filters, tables) |
 | Offline use | Requires LLM API | **Zero API key** rule-based mode included |
 
