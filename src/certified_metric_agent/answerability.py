@@ -60,6 +60,25 @@ def _score_metric(question: str, metric: CertifiedMetric) -> float:
     return score
 
 
+_BREAKDOWN_DIMENSION_RE = re.compile(
+    r"\b(?:by|per|grouped\s+by|breakdown\s+by|break\s+down\s+by)\s+([a-z][a-z0-9_]*)\b",
+    re.I,
+)
+
+
+def _requested_breakdown_dimensions(question: str) -> list[str]:
+    """Dimensions explicitly named in by/per/grouped-by phrasing."""
+    q = _normalize(question)
+    seen: set[str] = set()
+    ordered: list[str] = []
+    for match in _BREAKDOWN_DIMENSION_RE.finditer(q):
+        dim = match.group(1).lower().replace("-", "_")
+        if dim not in seen:
+            seen.add(dim)
+            ordered.append(dim)
+    return ordered
+
+
 def _detect_dimensions(question: str, metric: CertifiedMetric) -> list[str]:
     q = _normalize(question)
     found: list[str] = []
@@ -121,6 +140,26 @@ class AnswerabilityGuard:
                         "Only ontology-defined metrics can be answered."
                     ),
                     missing=["certified_metric_match"],
+                    suggested_metrics=catalog,
+                    certified_metric_ids=catalog_ids,
+                ),
+            )
+
+        requested_dims = _requested_breakdown_dimensions(question)
+        unsupported = [d for d in requested_dims if d not in best_metric.allowed_dimensions]
+        if unsupported:
+            allowed = best_metric.allowed_dimensions
+            allowed_label = ", ".join(allowed) if allowed else "(none for this metric)"
+            return (
+                None,
+                [],
+                RefusalResponse(
+                    reason=(
+                        f"The question asks for a breakdown by {', '.join(unsupported)}, which is "
+                        f"not a certified dimension for '{best_metric.display_name}'. "
+                        f"Certified dimensions: {allowed_label}."
+                    ),
+                    missing=unsupported,
                     suggested_metrics=catalog,
                     certified_metric_ids=catalog_ids,
                 ),

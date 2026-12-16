@@ -26,3 +26,26 @@ def test_certified_net_arr_question(pipeline) -> None:
     assert isinstance(result, QuerySuccessResponse)
     assert result.metric_id == "net_arr"
     assert len(result.rows) == 1
+
+
+@pytest.mark.parametrize(
+    "question,unsupported_dim",
+    [
+        ("Show Net ARR by department", "department"),
+        ("What is logo churn rate per industry?", "industry"),
+        ("Break down NDR by product line", "product"),
+    ],
+)
+def test_uncertified_dimension_breakdown_is_refused(
+    pipeline, question: str, unsupported_dim: str
+) -> None:
+    result = pipeline.ask(question)
+    assert isinstance(result, RefusalResponse)
+    assert unsupported_dim in result.missing
+    assert "certified dimension" in result.reason.lower()
+
+
+def test_low_confidence_question_refused(pipeline) -> None:
+    result = pipeline.ask("What is the weather in Paris?")
+    assert isinstance(result, RefusalResponse)
+    assert "certified_metric_match" in result.missing
