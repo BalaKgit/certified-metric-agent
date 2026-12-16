@@ -1,0 +1,1 @@
+"""FastAPI demo UI for certified metric agent."""

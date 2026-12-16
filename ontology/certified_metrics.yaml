@@ -1,0 +1,116 @@
+# Certified business ontology — single source of truth for answerable metrics.
+# Inspired by semantic-layer / auto-ontology patterns: explicit grain, joins, and filters.
+
+version: "1.0"
+schema_version: 1
+
+global_filters:
+  - id: exclude_test_accounts
+    sql: "accounts.is_test_account = FALSE"
+    description: "Exclude sandbox and QA test customer records"
+  - id: active_subscriptions_only
+    sql: "subscriptions.status IN ('active', 'past_due')"
+    description: "Count only billable subscription states"
+
+tables:
+  accounts:
+    primary_key: account_id
+    description: "Customer logo / tenant master"
+    columns:
+      account_id: { type: VARCHAR }
+      account_name: { type: VARCHAR }
+      segment: { type: VARCHAR, dimension: true }
+      region: { type: VARCHAR, dimension: true }
+      is_test_account: { type: BOOLEAN }
+      created_at: { type: TIMESTAMP }
+
+  subscriptions:
+    primary_key: subscription_id
+    description: "Contract and ARR snapshots per account"
+    columns:
+      subscription_id: { type: VARCHAR }
+      account_id: { type: VARCHAR }
+      status: { type: VARCHAR }
+      gross_arr: { type: DOUBLE, uncertified: true }
+      net_recognized_arr: { type: DOUBLE, uncertified: true }
+      raw_bookings: { type: DOUBLE, uncertified: true }
+      arr_as_of_date: { type: DATE }
+      trial_churn_flag: { type: BOOLEAN, uncertified: true }
+      paid_churn_flag: { type: BOOLEAN, uncertified: true }
+
+join_paths:
+  - name: account_to_subscription
+    from_table: accounts
+    from_column: account_id
+    to_table: subscriptions
+    to_column: account_id
+    join_type: INNER
+
+metrics:
+  - id: net_arr
+    display_name: "Net ARR"
+    description: >
+      Annual recurring revenue recognized for paying customers after
+      contra-revenue; uses net_recognized_arr, not gross_arr or raw_bookings.
+    grain: account
+    formula_sql: "SUM(subscriptions.net_recognized_arr)"
+    base_table: subscriptions
+    required_joins: [account_to_subscription]
+    required_filters: [exclude_test_accounts, active_subscriptions_only]
+    allowed_dimensions: [segment, region]
+    synonyms:
+      - "net arr"
+      - "recognized arr"
+      - "net annual recurring revenue"
+      - "arr"
+
+  - id: logo_churn_rate
+    display_name: "Logo Churn Rate"
+    description: >
+      Share of paying logos that churned in the period (paid churn only;
+      excludes trial-only churn flags).
+    grain: portfolio
+    formula_sql: >
+      100.0 * SUM(CASE WHEN subscriptions.paid_churn_flag THEN 1 ELSE 0 END)
+      / NULLIF(COUNT(DISTINCT accounts.account_id), 0)
+    base_table: accounts
+    required_joins: [account_to_subscription]
+    required_filters: [exclude_test_accounts]
+    allowed_dimensions: [segment, region]
+    synonyms:
+      - "logo churn"
+      - "customer churn rate"
+      - "account churn"
+
+  - id: net_dollar_retention
+    display_name: "Net Dollar Retention"
+    description: >
+      End-of-period ARR from cohort that existed at start, divided by start ARR;
+      certified NDR uses net_recognized_arr with test accounts excluded.
+    grain: portfolio
+    formula_sql: >
+      100.0 * SUM(CASE WHEN NOT subscriptions.paid_churn_flag
+      THEN subscriptions.net_recognized_arr ELSE 0 END)
+      / NULLIF(SUM(subscriptions.net_recognized_arr), 0)
+    base_table: subscriptions
+    required_joins: [account_to_subscription]
+    required_filters: [exclude_test_accounts, active_subscriptions_only]
+    allowed_dimensions: [segment, region]
+    synonyms:
+      - "ndr"
+      - "net dollar retention"
+      - "dollar retention"
+
+  - id: active_logo_count
+    display_name: "Active Logo Count"
+    description: "Distinct paying customer accounts with an active subscription."
+    grain: account
+    formula_sql: "COUNT(DISTINCT accounts.account_id)"
+    base_table: accounts
+    required_joins: [account_to_subscription]
+    required_filters: [exclude_test_accounts, active_subscriptions_only]
+    allowed_dimensions: [segment, region]
+    synonyms:
+      - "active customers"
+      - "active accounts"
+      - "logo count"
