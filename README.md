@@ -6,32 +6,19 @@ Production-grade, open-source reference implementation inspired by **NVIDIA Auto
 
 ```mermaid
 flowchart LR
-    subgraph Client
-        UI[FastAPI + Tailwind UI]
-        CLI[metric-agent CLI]
-    end
-
-    subgraph Pipeline
-        AG[Answerability Guard]
-        SG[Certified SQL Generator]
-        EX[DuckDB Execution]
-        LT[Metric Lineage]
-    end
-
-    YAML[(certified_metrics.yaml)]
-    DB[(Messy SaaS DuckDB)]
-
-    UI --> AG
-    CLI --> AG
-    YAML --> AG
-    YAML --> SG
-    AG -->|refusal| Client
-    AG -->|certified metric| SG
-    SG --> EX
-    DB --> EX
-    EX --> LT
-    LT --> Client
+    Q[Question] --> AG[Answerability Guard]
+    AG -->|refusal| R[Structured refusal + suggestions]
+    AG -->|certified| Y[YAML Ontology Compiler]
+    Y --> SQL[DuckDB SQL]
+    SQL --> ML[MetricLineage]
+    YAML[(certified_metrics.yaml)] -.-> Y
+    DB[(Messy SaaS DuckDB)] -.-> SQL
+    ML --> OUT[CLI / FastAPI UI]
 ```
+
+![metric-agent CLI workflow](assets/demo.gif)
+
+![Certified metric answer with SQL lineage](assets/cli-lineage.svg)
 
 ## Naive Text-to-SQL vs. Certified Ontology Agent
 
