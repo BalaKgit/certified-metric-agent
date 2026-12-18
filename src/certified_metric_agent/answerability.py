@@ -86,9 +86,22 @@ class AnswerabilityGuard:
     def evaluate(
         self, question: str
     ) -> tuple[CertifiedMetric | None, list[str], RefusalResponse | None]:
+        question = question.strip()
         doc = self.compiler.document or self.compiler.load()
         catalog = [m.display_name for m in doc.metrics]
         catalog_ids = [m.id for m in doc.metrics]
+
+        if not question:
+            return (
+                None,
+                [],
+                RefusalResponse(
+                    reason="A non-empty question is required.",
+                    missing=["empty_question"],
+                    suggested_metrics=catalog,
+                    certified_metric_ids=catalog_ids,
+                ),
+            )
 
         for pattern in _UNCERTIFIED_PATTERNS:
             if pattern.search(question):

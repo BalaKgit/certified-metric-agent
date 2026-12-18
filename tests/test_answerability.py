@@ -26,3 +26,9 @@ def test_certified_net_arr_question(pipeline) -> None:
     assert isinstance(result, QuerySuccessResponse)
     assert result.metric_id == "net_arr"
     assert len(result.rows) == 1
+
+
+def test_whitespace_only_question_refused_via_pipeline(pipeline) -> None:
+    result = pipeline.ask("   ")
+    assert isinstance(result, RefusalResponse)
+    assert "empty_question" in result.missing
