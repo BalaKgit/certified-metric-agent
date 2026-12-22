@@ -48,6 +48,7 @@ class MetricAgentPipeline:
         self.compiler.validate_against_duckdb(conn)
 
     def ask(self, question: str, *, use_llm: bool = False) -> PipelineResponse:
+        question = question.strip()
         metric, dimensions, refusal = self.guard.evaluate(question)
         if refusal is not None:
             return refusal

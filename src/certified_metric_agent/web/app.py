@@ -9,7 +9,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 
-from certified_metric_agent.models import PipelineResponse
+from certified_metric_agent.models import PipelineResponse, RefusalResponse
 from certified_metric_agent.pipeline import MetricAgentPipeline
 
 app = FastAPI(
@@ -90,9 +90,10 @@ def ontology_yaml() -> dict[str, str]:
 
 @app.post("/api/ask")
 def ask_api(body: AskRequest) -> PipelineResponse:
-    if not body.question.strip():
-        raise HTTPException(status_code=400, detail="Question is required")
-    return _pipeline().ask(body.question.strip())
+    result = _pipeline().ask(body.question)
+    if isinstance(result, RefusalResponse) and "empty_question" in result.missing:
+        raise HTTPException(status_code=400, detail=result.reason)
+    return result
 
 
 @app.get("/", response_class=HTMLResponse)
